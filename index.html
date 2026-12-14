@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<!-- StudySprint - Made by Aarav Sarda -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudySprint — Smart Study Planner</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M36 12L18 35h13l-3 17 18-23H33l3-17z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --surface: #ffffff;
+      --surface-sub: #f8fafc;
+      --border: rgba(226, 232, 240, 0.95);
+      --input-border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    html { scroll-behavior: smooth; }
+    html.dark {
+      --surface: #0f172a;
+      --surface-sub: rgba(30, 41, 59, 0.72);
+      --border: #1e293b;
+      --input-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .subcard {
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+    }
+    .field {
+      width: 100%;
+      background: var(--surface-sub);
+      border: 1px solid var(--input-border);
+      color: var(--text);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+    }
+    .field:focus { box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.55); border-color: #6366f1; }
+    .btn {
+      transition: transform 110ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+      will-change: transform;
+    }
+    .btn:active { transform: scale(0.97); }
+    .chip {
+      padding: 0.25rem 0.625rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      border-radius: 0.5rem;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .chip:hover { border-color: #6366f1; color: #4f46e5; }
+    html.dark .chip:hover { color: #a5b4fc; }
+
+    /* Animations */
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @keyframes flashRing { 0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); } 100% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); } }
+    .anim-in { animation: fadeInUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-flash { animation: flashRing 0.75s ease-out; }
+
+    /* Liquid Glass */
+    .orb { position: fixed; border-radius: 9999px; pointer-events: none; opacity: 0; filter: blur(70px); transition: opacity 220ms ease; }
+    .orb-1 { width: 340px; height: 340px; top: -80px; left: -80px; background: rgba(99, 102, 241, 0.32); }
+    .orb-2 { width: 360px; height: 360px; bottom: -90px; right: -80px; background: rgba(14, 165, 233, 0.25); }
+    html.liquid-glass .orb { opacity: 1; }
+    html.liquid-glass body { background: transparent; }
+    html.liquid-glass .card, html.liquid-glass .alert-card, html.liquid-glass .mob-nav {
+      background: rgba(255, 255, 255, 0.74);
+      backdrop-filter: blur(14px) saturate(150%);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
+      border-color: rgba(255, 255, 255, 0.75);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 26px -12px rgba(15, 23, 42, 0.14);
+    }
+    html.dark.liquid-glass .card, html.dark.liquid-glass .alert-card, html.dark.liquid-glass .mob-nav {
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 28px -12px rgba(2, 6, 23, 0.65);
+    }
+    @media (max-width: 640px) {
+      html.liquid-glass .card, html.liquid-glass .alert-card, html.liquid-glass .mob-nav {
+        backdrop-filter: blur(10px) saturate(135%);
+        -webkit-backdrop-filter: blur(10px) saturate(135%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .anim-in, .anim-flash, .btn, .orb { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-150 relative overflow-x-hidden antialiased">
+  <div class="fixed inset-0 -z-10 bg-slate-100 dark:bg-slate-950 pointer-events-none">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <div class="relative z-10 max-w-6xl mx-auto px-3 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-6 space-y-4">
+    <!-- App Top Bar -->
+    <header id="sec-overview" class="card anim-in scroll-mt-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 px-4 py-3.5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l9-11.5H12L13.5 2z"/></svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">StudySprint</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">IAIB 2026</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Personal study workspace • Local browser storage</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="glassBtn" type="button" class="btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">Glass: Off</button>
+        <button id="themeBtn" type="button" class="btn chip px-2.5 py-1.5">Dark Mode</button>
+        <button id="exportBtn" type="button" class="btn chip px-2.5 py-1.5">Export</button>
+        <button id="importBtn" type="button" class="btn chip px-2.5 py-1.5">Import</button>
+        <input id="importFile" type="file" accept=".json,application/json" class="hidden" />
+        <button id="sampleBtn" type="button" class="btn chip px-2.5 py-1.5">Sample Data</button>
+        <button id="clearBtn" type="button" class="btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300">Clear</button>
+      </div>
+    </header>
+
+    <!-- Smart Alerts (F6) -->
+    <section aria-label="Smart Alerts" id="alertsBox" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></section>
+
+    <!-- KPI Strip: 7 Days + Weakest + Streak + Exam Countdown -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="card anim-in p-3.5">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Last 7 Days</p>
+        <p id="hrs7d" class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">0 hrs</p>
+        <p id="mins7d" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 mins logged</p>
+      </div>
+
+      <div class="card anim-in p-3.5">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Lowest Confidence</p>
+        <p id="weakSubj" class="text-lg font-bold text-amber-700 dark:text-amber-400 mt-0.5 truncate">—</p>
+        <p id="weakInfo" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">1–5 confidence scale</p>
+      </div>
+
+      <div class="card anim-in p-3.5">
+        <div class="flex items-center justify-between">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Study Streak</p>
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">Bonus</span>
+        </div>
+        <p id="streakNow" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">0 days</p>
+        <p id="streakBest" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Best: 0 days</p>
+      </div>
+
+      <div class="card anim-in p-3.5 flex flex-col justify-between gap-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Exam Countdown</p>
+          <span id="examBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">—</span>
+        </div>
+        <input id="examTitle" type="text" placeholder="Exam name (e.g. Finals)" aria-label="Exam name" class="field !py-1 !px-2 !text-xs font-semibold" />
+        <input id="examDate" type="date" aria-label="Exam date" class="field !py-1 !px-2 !text-xs" />
+      </div>
+    </section>
+
+    <!-- Weekly Study Goal (F5) + Offline Smart Study Coach -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <section class="card anim-in p-3.5 sm:p-4 lg:col-span-6 flex flex-col justify-center">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label for="goalInput" class="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">Weekly Study Goal</label>
+            <span id="goalPct" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">0%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="goalFrac" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 / 10 hrs</span>
+            <input id="goalInput" type="number" min="0.5" max="168" step="0.5" class="field !w-20 !py-1 !px-2 !text-xs font-semibold" />
+            <span class="text-xs text-slate-500 dark:text-slate-400">hrs/wk</span>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200/70 dark:bg-slate-800 rounded-full overflow-hidden mt-3">
+          <div id="goalBar" class="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-300 ease-out" style="width:0%"></div>
+        </div>
+      </section>
+
+      <!-- Smart Study Coach (Bonus) -->
+      <section class="card anim-in p-3.5 sm:p-4 lg:col-span-6 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/></svg>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Smart Study Coach</h2>
+          </div>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">Rule-based tips</span>
+        </div>
+        <ul id="coachList" class="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4"></ul>
+      </section>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Session Form + Simultaneous Focus Timers -->
+      <div class="lg:col-span-5 space-y-4">
+        <section id="sec-log" class="card anim-in scroll-mt-4 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 id="formTitle" class="text-base font-bold text-slate-900 dark:text-white">Log Study Session</h2>
+            <button id="cancelEditBtn" type="button" class="btn hidden text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 underline">Cancel Edit</button>
+          </div>
+
+          <form id="sessionForm" class="space-y-3" novalidate>
+            <input type="hidden" id="editId" />
+            <input type="hidden" id="confIn" value="3" />
+
+            <div>
+              <label for="dateIn" class="block text-xs font-semibold mb-1">Date *</label>
+              <input id="dateIn" type="date" required class="field" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="subjIn" class="text-xs font-semibold">Subject *</label>
+                <button id="savePresetBtn" type="button" class="btn text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">+ Save Preset</button>
+              </div>
+              <input id="subjIn" type="text" placeholder="Type or pick a subject..." required class="field" />
+              <div id="subjPresets" class="flex flex-wrap gap-1.5 mt-2"></div>
+            </div>
+
+            <div>
+              <label for="minsIn" class="block text-xs font-semibold mb-1">Minutes Studied *</label>
+              <input id="minsIn" type="number" min="1" max="1440" placeholder="e.g., 45" required class="field" />
+              <div id="minPresets" class="flex flex-wrap gap-1.5 mt-2"></div>
+            </div>
+
+            <!-- Tap-to-Rate 1-5 Confidence Selector -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold">Confidence (1–5) *</span>
+                <span id="confLabel" class="text-[11px] font-medium text-amber-600 dark:text-amber-400">3 — Moderate</span>
+              </div>
+              <div id="confGroup" class="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Confidence rating"></div>
+            </div>
+
+            <div>
+              <label for="noteIn" class="block text-xs font-semibold mb-1">Topic / Note (optional)</label>
+              <input id="noteIn" type="text" placeholder="e.g., Algebra practice or revision" class="field" />
+            </div>
+
+            <p id="formErr" class="anim-in text-xs font-medium text-rose-600 dark:text-rose-400 hidden"></p>
+            <button id="submitBtn" type="submit" class="btn w-full py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm">Save Study Session</button>
+          </form>
+        </section>
+
+        <!-- Dual Simultaneous Focus Timers -->
+        <section id="sec-timers" class="card anim-in scroll-mt-4 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">Focus Timers</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Run independently or together</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button id="bothStartBtn" type="button" class="btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Start Both</button>
+              <button id="bothResetBtn" type="button" class="btn chip">Reset Both</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="subcard p-3 flex flex-col justify-between gap-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">Stopwatch</span>
+                <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Elapsed</span>
+              </div>
+              <div id="swDisp" class="text-2xl font-mono font-bold tracking-tight">00:00</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button id="swToggle" type="button" class="btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Start</button>
+                <button id="swUse" type="button" class="btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300">Use Mins</button>
+                <button id="swReset" type="button" class="btn chip">Reset</button>
+              </div>
+            </div>
+
+            <div class="subcard p-3 flex flex-col justify-between gap-2.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold">Pomodoro</span>
+                <span id="pomoBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Focus 25m</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <div id="pomoDisp" class="text-2xl font-mono font-bold tracking-tight">25:00</div>
+                <div class="flex items-center gap-1 text-[11px]">
+                  <input id="pomoMins" type="number" min="1" max="180" value="25" aria-label="Pomodoro focus minutes" class="field !w-12 !px-1.5 !py-0.5 !text-xs font-semibold" />
+                  <button id="pomoBrkBtn" type="button" class="btn chip !px-1.5 !py-0.5 !text-[11px]">5m Brk</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button id="pomoToggle" type="button" class="btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Start</button>
+                <button id="pomoUse" type="button" class="btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300">Use Mins</button>
+                <button id="pomoReset" type="button" class="btn chip">Reset</button>
+              </div>
+              <!-- Pomodoro Progress Fill Bar -->
+              <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div id="pomoBar" class="h-full bg-indigo-600 dark:bg-indigo-400 rounded-full transition-all duration-300" style="width:100%"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right: Chart + Search/Filter + History -->
+      <div class="lg:col-span-7 space-y-4">
+        <section class="card anim-in p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Study Time per Subject</h2>
+            <select id="chartScope" class="field !w-fit !py-1.5 !px-2.5 !text-xs font-medium">
+              <option value="7d">Last 7 Days</option>
+              <option value="all">All Recorded Time</option>
+            </select>
+          </div>
+          <div class="h-56"><canvas id="subjectChart"></canvas></div>
+        </section>
+
+        <section id="sec-history" class="card anim-in scroll-mt-4 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Study History</h2>
+            <span id="histCount" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 entries</span>
+          </div>
+
+          <div class="subcard grid grid-cols-1 sm:grid-cols-4 gap-2 p-2.5">
+            <input id="searchIn" type="text" placeholder="Search subject or note..." class="field sm:col-span-2 !py-1.5 !text-xs sm:!text-sm" />
+            <select id="filterSubj" class="field !py-1.5 !text-xs sm:!text-sm"><option value="ALL">All Subjects</option></select>
+            <button id="resetFilters" type="button" class="btn chip !py-1.5">Reset</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label for="fromDate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">From Date</label>
+              <input id="fromDate" type="date" class="field !py-1.5 !text-xs" />
+            </div>
+            <div>
+              <label for="toDate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">To Date</label>
+              <input id="toDate" type="date" class="field !py-1.5 !text-xs" />
+            </div>
+          </div>
+
+          <div id="histList" class="space-y-2"></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="text-center text-xs text-slate-500 dark:text-slate-400 pt-2">Made by Aarav Sarda</footer>
+  </div>
+
+  <!-- Floating Toast (Undo Delete / Export / Import feedback) -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-5 right-4 left-4 sm:left-auto z-50 max-w-sm bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center justify-between gap-3 anim-in" role="status" aria-live="polite">
+    <span id="toastMsg" class="text-xs font-medium"></span>
+    <button id="toastAction" type="button" class="hidden btn text-xs font-bold text-indigo-300 hover:text-indigo-200 underline shrink-0">Undo</button>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav aria-label="Quick navigation" class="mob-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 backdrop-blur-md">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button type="button" data-jump="sec-overview" class="btn flex flex-col items-center py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600">
+        <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Overview
+      </button>
+      <button type="button" data-jump="sec-log" class="btn flex flex-col items-center py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600">
+        <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        Log
+      </button>
+      <button type="button" data-jump="sec-timers" class="btn flex flex-col items-center py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600">
+        <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+        Timers
+      </button>
+      <button type="button" data-jump="sec-history" class="btn flex flex-col items-center py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600">
+        <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        History
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const STORE_KEY = 'studysprint_v2';
+    const BASE_TITLE = 'StudySprint — Smart Study Planner';
+    const DEFAULT_PRESETS = ['Science', 'Maths', 'Physics', 'Chemistry', 'Computer Science'];
+    const MINUTE_PRESETS = [15, 25, 30, 45, 60, 90];
+    const CONF_META = {
+      1: ['Very Low', 'bg-rose-500 border-rose-500 text-white', 'text-rose-600 dark:text-rose-400'],
+      2: ['Low', 'bg-orange-500 border-orange-500 text-white', 'text-orange-600 dark:text-orange-400'],
+      3: ['Moderate', 'bg-amber-500 border-amber-500 text-white', 'text-amber-600 dark:text-amber-400'],
+      4: ['Good', 'bg-teal-500 border-teal-500 text-white', 'text-teal-600 dark:text-teal-400'],
+      5: ['Strong', 'bg-emerald-600 border-emerald-600 text-white', 'text-emerald-600 dark:text-emerald-400']
+    };
+    const $ = (id) => document.getElementById(id);
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const shiftDate = (s, delta) => { const d = parseDate(s); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const diffDays = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
+    const normSubj = (s) => s.trim().replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+    const fmtHrs = (h) => { const r = Math.round(h * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+    const fmtGap = (h) => { const m = Math.ceil(h * 60 - 1e-6); return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${fmtHrs(h)} hour${fmtHrs(h) === '1' ? '' : 's'}`; };
+    const fmtTime = (sec) => `${String(Math.floor(Math.max(0, sec) / 60)).padStart(2, '0')}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`;
+    const is7d = (d, t) => { const diff = diffDays(d, t); return diff >= 0 && diff <= 6; };
+    const isDefaultPreset = (s) => DEFAULT_PRESETS.some((p) => p.toLowerCase() === s.toLowerCase());
+
+    const sampleSessions = () => {
+      const t = todayStr();
+      return [
+        { id: 's1', date: t, subject: 'Maths', minutes: 60, confidence: 4, note: 'Algebra practice' },
+        { id: 's2', date: shiftDate(t, -1), subject: 'Physics', minutes: 45, confidence: 2, note: 'Motion numericals' },
+        { id: 's3', date: shiftDate(t, -4), subject: 'Science', minutes: 40, confidence: 3, note: 'Revision notes' }
+      ];
+    };
+
+    const loadState = () => {
+      const t = todayStr();
+      const defaults = {
+        sessions: [],
+        presets: [...DEFAULT_PRESETS],
+        goal: 10,
+        exam: { title: 'Unit Test', date: shiftDate(t, 14) },
+        dark: window.matchMedia?.('(prefers-color-scheme: dark)').matches || false,
+        glass: false
+      };
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (!raw) { localStorage.setItem(STORE_KEY, JSON.stringify(defaults)); return defaults; }
+        const p = JSON.parse(raw);
+        return {
+          sessions: Array.isArray(p.sessions) ? p.sessions : [],
+          presets: Array.isArray(p.presets) && p.presets.length ? p.presets : defaults.presets,
+          goal: Number(p.goal) > 0 ? Number(p.goal) : 10,
+          exam: p.exam && typeof p.exam === 'object' ? { title: p.exam.title || '', date: p.exam.date || '' } : defaults.exam,
+          dark: Boolean(p.dark),
+          glass: Boolean(p.glass)
+        };
+      } catch { return defaults; }
+    };
+
+    const state = loadState();
+    const saveState = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+    let chart = null;
+    let flashId = null;
+    let toastTimer = null;
+    let lastDeleted = null;
+
+    function showToast(msg, actionLabel = '', onAction = null) {
+      clearTimeout(toastTimer);
+      $('toastMsg').textContent = msg;
+      const actBtn = $('toastAction');
+      if (actionLabel && onAction) {
+        actBtn.textContent = actionLabel;
+        actBtn.classList.remove('hidden');
+        actBtn.onclick = () => { clearTimeout(toastTimer); $('toast').classList.add('hidden'); onAction(); };
+      } else {
+        actBtn.classList.add('hidden');
+        actBtn.onclick = null;
+      }
+      $('toast').classList.remove('hidden');
+      toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 4500);
+    }
+
+    function applyAppearance(updateChart = true) {
+      document.documentElement.classList.toggle('dark', state.dark);
+      document.documentElement.classList.toggle('liquid-glass', state.glass);
+      $('themeBtn').textContent = state.dark ? 'Light Mode' : 'Dark Mode';
+      $('glassBtn').textContent = state.glass ? 'Glass: On' : 'Glass: Off';
+      if (updateChart) renderChart(todayStr());
+    }
+
+    function setConfidenceUI(val) {
+      const n = Math.min(5, Math.max(1, Number(val) || 3));
+      $('confIn').value = String(n);
+      const [label, , textCls] = CONF_META[n];
+      $('confLabel').textContent = `${n} — ${label}`;
+      $('confLabel').className = `text-[11px] font-semibold ${textCls}`;
+      $('confGroup').innerHTML = [1, 2, 3, 4, 5].map((i) => {
+        const active = i === n;
+        const cls = active ? `${CONF_META[i][1]} shadow-sm` : 'subcard text-slate-700 dark:text-slate-300 hover:border-indigo-400';
+        return `<button type="button" role="radio" aria-checked="${active}" data-conf="${i}" class="btn py-2 text-xs font-bold rounded-xl border ${cls}">${i}</button>`;
+      }).join('');
+    }
+
+    function renderPresets() {
+      $('subjPresets').innerHTML = state.presets.map((s) => {
+        const removable = !isDefaultPreset(s);
+        return `<span class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden">
+          <button type="button" data-subj="${esc(s)}" class="btn px-2.5 py-1 text-xs font-medium hover:text-indigo-600 dark:hover:text-indigo-300">${esc(s)}</button>
+          ${removable ? `<button type="button" data-del-preset="${esc(s)}" aria-label="Remove ${esc(s)} preset" class="px-1.5 py-1 text-xs text-slate-400 hover:text-rose-500 border-l border-slate-200 dark:border-slate-700">×</button>` : ''}
+        </span>`;
+      }).join('');
+      $('minPresets').innerHTML = MINUTE_PRESETS.map((m) => `<button type="button" data-mins="${m}" class="btn chip">${m}m</button>`).join('');
+    }
+
+    function renderExam(t) {
+      if (document.activeElement !== $('examTitle')) $('examTitle').value = state.exam.title;
+      if (document.activeElement !== $('examDate')) $('examDate').value = state.exam.date;
+      if (!state.exam.date) return ($('examBadge').textContent = 'Set date');
+      const d = diffDays(t, state.exam.date);
+      $('examBadge').textContent = d > 1 ? `${d} days left` : d === 1 ? 'Tomorrow' : d === 0 ? 'Exam Today!' : `${Math.abs(d)}d ago`;
+    }
+
+    function computeStreaks(dates, t) {
+      const uniq = [...new Set(dates.filter((d) => d && d <= t))].sort();
+      if (!uniq.length) return [0, 0, false];
+      let best = 1, run = 1;
+      for (let i = 1; i < uniq.length; i++) {
+        run = diffDays(uniq[i - 1], uniq[i]) === 1 ? run + 1 : 1;
+        if (run > best) best = run;
+      }
+      const set = new Set(uniq);
+      const studiedToday = set.has(t);
+      let cur = studiedToday ? t : set.has(shiftDate(t, -1)) ? shiftDate(t, -1) : null;
+      let now = 0;
+      while (cur && set.has(cur)) { now++; cur = shiftDate(cur, -1); }
+      return [now, best, studiedToday];
+    }
+
+    function renderCoach({ t, subjList, overdue, gap, sNow, studiedToday }) {
+      const tips = [];
+      if (!subjList.length) {
+        tips.push('Log your first study session below (or click Sample Data) to unlock personalized pacing tips.');
+        tips.push('Start a 25-minute Pomodoro sprint to build an easy Day-1 study streak.');
+      } else {
+        const weak = subjList[0];
+        if (overdue.length) {
+          tips.push(`Priority: Revise ${overdue[0].name} today (untouched for ${overdue[0].days} days)${weak.name !== overdue[0].name ? ` and schedule active recall for ${weak.name} (lowest rating ${weak.low}/5)` : `—it also has your lowest confidence (${weak.low}/5)`}.`);
+        } else {
+          tips.push(`Focus on ${weak.name} next: it has your lowest recorded confidence (${weak.low}/5). Try a 45-min practice problem set.`);
+        }
+
+        const examDays = state.exam.date ? diffDays(t, state.exam.date) : null;
+        if (gap > 0) {
+          const perDayMins = Math.max(15, Math.ceil((gap * 60) / 3));
+          tips.push(`Pacing: You need ${fmtGap(gap)} more for this week’s goal (~${perDayMins} mins/day over the next 3 days)${examDays > 0 ? ` with ${state.exam.title || 'your exam'} in ${examDays} days` : ''}.`);
+        } else if (examDays > 0) {
+          tips.push(`Weekly goal hit! With ${examDays} days until ${state.exam.title || 'your exam'}, shift extra time to timed mock questions.`);
+        } else {
+          tips.push('Weekly goal reached! Consider raising your target by 1–2 hrs next week to keep progressing.');
+        }
+
+        if (!studiedToday) {
+          tips.push(sNow > 0 ? `Protect your ${sNow}-day streak—log even a quick 15–25m review before midnight.` : 'Start a fresh streak today with one 25-minute Pomodoro session.');
+        } else {
+          tips.push(`Nice momentum—today’s study is logged (${sNow}-day streak active).`);
+        }
+      }
+      $('coachList').innerHTML = tips.slice(0, 3).map((tip) => `<li>${esc(tip)}</li>`).join('');
+    }
+
+    function renderAll({ animate = true, updateChart = true } = {}) {
+      const t = todayStr();
+      $('goalInput').value = state.goal;
+
+      let mins7d = 0;
+      const stats = {};
+      const validDates = [];
+      for (const s of state.sessions) {
+        validDates.push(s.date);
+        if (is7d(s.date, t)) mins7d += s.minutes;
+        const st = stats[s.subject] || (stats[s.subject] = { conf: 0, n: 0, mins: 0, low: 5, last: s.date });
+        st.low = Math.min(st.low, s.confidence);
+        st.conf += s.confidence;
+        st.n += 1;
+        st.mins += s.minutes;
+        if (s.date > st.last) st.last = s.date;
+      }
+
+      const hrs7d = mins7d / 60;
+      $('hrs7d').textContent = `${fmtHrs(hrs7d)} hrs`;
+      $('mins7d').textContent = `${mins7d} mins logged`;
+
+      const pct = Math.min(100, Math.floor((hrs7d / state.goal) * 100));
+      $('goalPct').textContent = `${pct}% complete`;
+      $('goalFrac').textContent = `${fmtHrs(hrs7d)} / ${fmtHrs(state.goal)} hrs`;
+      $('goalBar').style.width = `${pct}%`;
+
+      const [sNow, sBest, studiedToday] = computeStreaks(validDates, t);
+      $('streakNow').textContent = `${sNow} ${sNow === 1 ? 'day' : 'days'}`;
+      $('streakBest').textContent = `Best: ${sBest} ${sBest === 1 ? 'day' : 'days'}`;
+      renderExam(t);
+
+      const subjList = Object.entries(stats).map(([name, st]) => ({ name, avg: st.conf / st.n, low: st.low, mins: st.mins, last: st.last }));
+      if (!subjList.length) {
+        $('weakSubj').textContent = 'No data yet';
+        $('weakInfo').textContent = 'Log a session to see';
+      } else {
+        subjList.sort((a, b) => a.low - b.low || a.avg - b.avg || a.mins - b.mins);
+        $('weakSubj').textContent = subjList[0].name;
+        $('weakInfo').textContent = `Lowest rating: ${subjList[0].low}/5 (avg ${subjList[0].avg.toFixed(1)})`;
+      }
+
+      // Smart Alerts (F6)
+      const alerts = [];
+      const overdue = subjList.map((x) => ({ name: x.name, days: diffDays(x.last, t) })).filter((x) => x.days >= 3).sort((a, b) => b.days - a.days);
+      if (overdue.length) {
+        overdue.slice(0, 2).forEach((x) => alerts.push(['amber', `You haven’t studied ${x.name} for ${x.days} days. Time to revise it!`]));
+      } else if (!subjList.length) {
+        alerts.push(['indigo', 'Log your first session to get revision reminders.']);
+      } else {
+        alerts.push(['emerald', 'Every logged subject has been studied within the last 3 days.']);
+      }
+      const gap = state.goal - hrs7d;
+      alerts.push(gap > 0
+        ? ['indigo', `You’re ${fmtGap(gap)} short of this week’s target.`]
+        : ['emerald', `Weekly target reached! You’ve logged ${fmtHrs(hrs7d)} hrs against your ${fmtHrs(state.goal)}-hr goal.`]
+      );
+
+      const toneMap = {
+        amber: 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200',
+        emerald: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200',
+        indigo: 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800/70 text-indigo-900 dark:text-indigo-200'
+      };
+      $('alertsBox').innerHTML = alerts.map(([tone, msg]) =>
+        `<div class="alert-card ${animate ? 'anim-in' : ''} px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium ${toneMap[tone]}">${esc(msg)}</div>`
+      ).join('');
+
+      renderCoach({ t, subjList, overdue, gap, sNow, studiedToday });
+
+      const prevFilter = $('filterSubj').value;
+      const names = Object.keys(stats).sort();
+      $('filterSubj').innerHTML = `<option value="ALL">All Subjects</option>` + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      if (names.includes(prevFilter)) $('filterSubj').value = prevFilter;
+
+      if (updateChart) renderChart(t);
+      renderHistory(animate);
+      flashId = null;
+    }
+
+    function renderChart(t) {
+      if (typeof Chart === 'undefined') return;
+      const scope = $('chartScope').value;
+      const totals = {};
+      for (const s of state.sessions) {
+        if (scope === 'all' || is7d(s.date, t)) totals[s.subject] = (totals[s.subject] || 0) + s.minutes;
+      }
+      const labels = Object.keys(totals);
+      const values = Object.values(totals);
+      const tick = state.dark ? '#cbd5e1' : '#475569';
+      const grid = state.dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
+      const bar = state.dark ? '#6366f1' : '#4f46e5';
+
+      if (!chart) {
+        chart = new Chart($('subjectChart').getContext('2d'), {
+          type: 'bar',
+          data: { labels: labels.length ? labels : ['No sessions'], datasets: [{ label: 'Minutes', data: values.length ? values : [0], backgroundColor: bar, borderRadius: 8 }] },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 320 },
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { color: tick }, grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0, color: tick }, grid: { color: grid } } }
+          }
+        });
+        return;
+      }
+      chart.data.labels = labels.length ? labels : ['No sessions'];
+      chart.data.datasets[0].data = values.length ? values : [0];
+      chart.data.datasets[0].backgroundColor = bar;
+      chart.options.scales.x.ticks.color = tick;
+      chart.options.scales.y.ticks.color = tick;
+      chart.options.scales.y.grid.color = grid;
+      chart.update();
+    }
+
+    function renderHistory(animate = false) {
+      const q = $('searchIn').value.trim().toLowerCase();
+      const subj = $('filterSubj').value;
+      const from = $('fromDate').value;
+      const to = $('toDate').value;
+
+      const list = [...state.sessions]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+        .filter((s) =>
+          (subj === 'ALL' || s.subject === subj) &&
+          (!from || s.date >= from) &&
+          (!to || s.date <= to) &&
+          (!q || `${s.subject} ${s.note || ''} ${s.date}`.toLowerCase().includes(q))
+        );
+
+      $('histCount').textContent = `${list.length} of ${state.sessions.length} entries`;
+      $('histList').innerHTML = list.length ? list.map((s) => `
+        <div class="${s.id === flashId ? 'anim-flash' : animate ? 'anim-in' : ''} subcard flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3">
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-semibold text-sm">${esc(s.subject)}</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">${s.minutes} mins</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">Confidence: ${s.confidence}/5</span>
+              <span class="text-xs text-slate-400">${esc(s.date)}</span>
+            </div>
+            ${s.note ? `<p class="text-xs text-slate-600 dark:text-slate-400">${esc(s.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 self-end sm:self-center">
+            <button type="button" data-act="edit" data-id="${esc(s.id)}" class="btn chip">Edit</button>
+            <button type="button" data-act="del" data-id="${esc(s.id)}" class="btn px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">Delete</button>
+          </div>
+        </div>`).join('') : `<p class="text-xs sm:text-sm text-slate-400 text-center py-6">No matching study sessions found.</p>`;
+    }
+
+    const setErr = (msg = '') => { $('formErr').textContent = msg; $('formErr').classList.toggle('hidden', !msg); };
+
+    function resetForm() {
+      setErr();
+      $('editId').value = '';
+      $('dateIn').value = todayStr();
+      $('subjIn').value = '';
+      $('minsIn').value = '';
+      setConfidenceUI(3);
+      $('noteIn').value = '';
+      $('formTitle').textContent = 'Log Study Session';
+      $('submitBtn').textContent = 'Save Study Session';
+      $('cancelEditBtn').classList.add('hidden');
+    }
+
+    // Delegated UI events
+    $('confGroup').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-conf]');
+      if (btn) setConfidenceUI(btn.dataset.conf);
+    });
+
+    $('subjPresets').addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del-preset]');
+      if (del) {
+        const target = del.dataset.delPreset;
+        state.presets = state.presets.filter((p) => p !== target);
+        saveState();
+        renderPresets();
+        showToast(`Removed preset "${target}".`);
+        return;
+      }
+      const btn = e.target.closest('[data-subj]');
+      if (btn) $('subjIn').value = btn.dataset.subj;
+    });
+
+    $('minPresets').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mins]');
+      if (btn) $('minsIn').value = btn.dataset.mins;
+    });
+
+    $('histList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const { act, id } = btn.dataset;
+      if (act === 'del') {
+        const idx = state.sessions.findIndex((s) => s.id === id);
+        if (idx === -1) return;
+        const removed = state.sessions[idx];
+        lastDeleted = { item: removed, idx };
+        state.sessions.splice(idx, 1);
+        if ($('editId').value === id) resetForm();
+        saveState();
+        renderAll({ animate: true, updateChart: true });
+        showToast(`Deleted ${removed.subject} (${removed.minutes}m).`, 'Undo', () => {
+          if (!lastDeleted) return;
+          state.sessions.splice(Math.min(lastDeleted.idx, state.sessions.length), 0, lastDeleted.item);
+          flashId = lastDeleted.item.id;
+          lastDeleted = null;
+          saveState();
+          renderAll({ animate: true, updateChart: true });
+        });
+      } else if (act === 'edit') {
+        const found = state.sessions.find((s) => s.id === id);
+        if (!found) return;
+        setErr();
+        $('editId').value = found.id;
+        $('dateIn').value = found.date;
+        $('subjIn').value = found.subject;
+        $('minsIn').value = found.minutes;
+        setConfidenceUI(found.confidence);
+        $('noteIn').value = found.note || '';
+        $('formTitle').textContent = 'Edit Study Session';
+        $('submitBtn').textContent = 'Update Session';
+        $('cancelEditBtn').classList.remove('hidden');
+        $('sec-log').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    // Mobile Bottom Nav smooth jump
+    document.querySelectorAll('[data-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = $(btn.dataset.jump);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    $('savePresetBtn').addEventListener('click', () => {
+      const raw = $('subjIn').value;
+      if (!raw.trim()) return setErr('Type a subject name first to save it as a preset.');
+      setErr();
+      const clean = normSubj(raw);
+      if (!state.presets.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+        state.presets.push(clean);
+        saveState();
+        renderPresets();
+        showToast(`Saved "${clean}" to presets.`);
+      }
+      $('subjIn').value = clean;
+    });
+
+    $('sessionForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      setErr();
+      const id = $('editId').value;
+      const date = $('dateIn').value;
+      const rawSubj = $('subjIn').value;
+      const minutes = Number($('minsIn').value);
+      const confidence = Number($('confIn').value);
+      const note = $('noteIn').value.trim();
+
+      if (!date) return setErr('Please select a valid date.');
+      if (date < '2000-01-01') return setErr('Please select a date from the year 2000 onwards.');
+      if (date > todayStr()) return setErr('Future dates are not allowed.');
+      if (!rawSubj.trim()) return setErr('Subject is required.');
+      if (!Number.isFinite(minutes) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return setErr('Minutes must be a whole number from 1 to 1440.');
+      if (!Number.isInteger(confidence) || confidence < 1 || confidence > 5) return setErr('Confidence must be 1 to 5.');
+
+      const typed = normSubj(rawSubj);
+      const known = [...state.sessions.map((s) => s.subject), ...state.presets];
+      const subject = known.find((k) => k.toLowerCase() === typed.toLowerCase()) || typed;
+      if (id) {
+        state.sessions = state.sessions.map((s) => (s.id === id ? { id, date, subject, minutes, confidence, note } : s));
+        flashId = id;
+        resetForm();
+      } else {
+        flashId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        state.sessions.push({ id: flashId, date, subject, minutes, confidence, note });
+        $('minsIn').value = '';
+        $('noteIn').value = '';
+      }
+      if (pomo.used) { pomo.focused = 0; pomo.used = false; }
+      saveState();
+      renderAll({ animate: true, updateChart: true });
+    });
+
+    // JSON Export / Import Backup
+    $('exportBtn').addEventListener('click', () => {
+      const payload = {
+        app: 'StudySprint',
+        exportedAt: new Date().toISOString(),
+        sessions: state.sessions,
+        presets: state.presets,
+        goal: state.goal,
+        exam: state.exam
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `studysprint-backup-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON downloaded.');
+    });
+
+    $('importBtn').addEventListener('click', () => $('importFile').click());
+    $('importFile').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!data || !Array.isArray(data.sessions)) throw new Error('Invalid format');
+          const cleanSessions = data.sessions.filter((s) =>
+            s && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && shiftDate(s.date, 0) === s.date && s.date >= '2000-01-01' && s.date <= todayStr() &&
+            typeof s.subject === 'string' && s.subject.trim() &&
+            Number.isFinite(Number(s.minutes)) && Number(s.minutes) > 0 && Number(s.minutes) <= 1440 &&
+            Number.isInteger(Number(s.confidence)) && Number(s.confidence) >= 1 && Number(s.confidence) <= 5
+          ).map((s, idx) => ({
+            id: typeof s.id === 'string' && s.id ? s.id : `imp-${Date.now()}-${idx}`,
+            date: s.date,
+            subject: normSubj(s.subject),
+            minutes: Math.round(Number(s.minutes)),
+            confidence: Number(s.confidence),
+            note: typeof s.note === 'string' ? s.note.trim() : ''
+          }));
+          if (state.sessions.length && !confirm(`Replace your ${state.sessions.length} sessions with ${cleanSessions.length} imported ones?`)) return;
+          state.sessions = cleanSessions;
+          if (Array.isArray(data.presets) && data.presets.length) {
+            state.presets = [...new Set(data.presets.filter((x) => typeof x === 'string' && x.trim()).map(normSubj))];
+          }
+          if (Number(data.goal) > 0 && Number(data.goal) <= 168) state.goal = Number(data.goal);
+          if (data.exam && typeof data.exam === 'object') {
+            state.exam = { title: String(data.exam.title || ''), date: String(data.exam.date || '') };
+          }
+          saveState();
+          renderPresets();
+          renderAll({ animate: true, updateChart: true });
+          showToast(`Imported ${cleanSessions.length} sessions.`);
+        } catch {
+          showToast('Could not import file—make sure it is a valid StudySprint JSON backup.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $('cancelEditBtn').addEventListener('click', resetForm);
+    $('glassBtn').addEventListener('click', () => { state.glass = !state.glass; saveState(); applyAppearance(false); });
+    $('themeBtn').addEventListener('click', () => { state.dark = !state.dark; saveState(); applyAppearance(true); });
+    $('sampleBtn').addEventListener('click', () => { if (state.sessions.length && !confirm('Replace all your sessions with sample data?')) return; state.sessions = sampleSessions(); resetForm(); saveState(); renderAll(); showToast('Sample data loaded.'); });
+    $('clearBtn').addEventListener('click', () => { if (state.sessions.length && !confirm('Delete ALL sessions? This cannot be undone.')) return; state.sessions = []; resetForm(); saveState(); renderAll(); showToast('All sessions cleared.'); });
+    $('chartScope').addEventListener('change', () => renderChart(todayStr()));
+
+    $('goalInput').addEventListener('change', (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v > 0 && v <= 168) { state.goal = v; saveState(); renderAll({ animate: false, updateChart: false }); }
+      else { e.target.value = state.goal; showToast('Goal must be more than 0 and at most 168 hours.'); }
+    });
+
+    $('examTitle').addEventListener('input', (e) => { state.exam.title = e.target.value; saveState(); renderAll({ animate: false, updateChart: false }); });
+    $('examDate').addEventListener('change', (e) => { state.exam.date = e.target.value; saveState(); renderAll({ animate: false, updateChart: false }); });
+
+    ['searchIn', 'filterSubj', 'fromDate', 'toDate'].forEach((id) => {
+      $(id).addEventListener('input', () => renderHistory(false));
+      $(id).addEventListener('change', () => renderHistory(false));
+    });
+    $('resetFilters').addEventListener('click', () => {
+      $('searchIn').value = $('fromDate').value = $('toDate').value = '';
+      $('filterSubj').value = 'ALL';
+      renderHistory(false);
+    });
+
+    // Drift-Proof Simultaneous Stopwatch + Pomodoro (with Tab Title & Progress Bar, no audio)
+    const sw = { run: false, secs: 0 };
+    const pomo = { run: false, phase: 'focus', brk: 5, rem: 1500, focused: 0 };
+    let tickId = null, lastTick = 0;
+
+    const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isFinite(v) && v >= 1 && v <= 180 ? Math.round(v) : 25; };
+
+    function syncTimers() {
+      $('swDisp').textContent = fmtTime(sw.secs);
+      $('swToggle').textContent = sw.run ? 'Pause' : 'Start';
+      $('pomoDisp').textContent = fmtTime(pomo.rem);
+      $('pomoToggle').textContent = pomo.run ? 'Pause' : 'Start';
+
+      const phaseTotal = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+      const pct = Math.min(100, Math.max(0, (pomo.rem / Math.max(1, phaseTotal)) * 100));
+      $('pomoBar').style.width = `${pct}%`;
+      $('pomoBar').className = `h-full rounded-full transition-all duration-300 ${pomo.phase === 'focus' ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-emerald-500 dark:bg-emerald-400'}`;
+      $('pomoBadge').textContent = pomo.phase === 'focus' ? `Focus ${getPomoMins()}m` : `Break ${pomo.brk}m`;
+
+      // Live Browser Tab Title
+      if (pomo.run && sw.run) {
+        document.title = `P ${fmtTime(pomo.rem)} | S ${fmtTime(sw.secs)} • StudySprint`;
+      } else if (pomo.run) {
+        document.title = `${fmtTime(pomo.rem)} (${pomo.phase === 'focus' ? 'Focus' : 'Break'}) • StudySprint`;
+      } else if (sw.run) {
+        document.title = `${fmtTime(sw.secs)} • StudySprint`;
+      } else {
+        document.title = BASE_TITLE;
+      }
+    }
+
+    function ensureTick() {
+      if ((sw.run || pomo.run) && !tickId) {
+        lastTick = Date.now();
+        tickId = setInterval(() => {
+          const delta = Math.floor((Date.now() - lastTick) / 1000);
+          if (delta < 1) return;
+          lastTick += delta * 1000;
+          if (sw.run) sw.secs += delta;
+          if (pomo.run) {
+            let d = delta;
+            while (d > 0) {
+              if (d < pomo.rem) {
+                if (pomo.phase === 'focus') pomo.focused += d;
+                pomo.rem -= d;
+                d = 0;
+              } else {
+                if (pomo.phase === 'focus') pomo.focused += pomo.rem;
+                d -= pomo.rem;
+                pomo.phase = pomo.phase === 'focus' ? 'break' : 'focus';
+                pomo.rem = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+              }
+            }
+          }
+          syncTimers();
+        }, 500);
+      } else if (!sw.run && !pomo.run && tickId) {
+        clearInterval(tickId);
+        tickId = null;
+      }
+    }
+
+    $('swToggle').addEventListener('click', () => { sw.run = !sw.run; syncTimers(); ensureTick(); });
+    $('swUse').addEventListener('click', () => { $('minsIn').value = Math.max(1, Math.round(sw.secs / 60)); });
+    $('swReset').addEventListener('click', () => { sw.run = false; sw.secs = 0; syncTimers(); ensureTick(); });
+
+    $('pomoToggle').addEventListener('click', () => { pomo.run = !pomo.run; syncTimers(); ensureTick(); });
+    $('pomoMins').addEventListener('change', () => {
+      const m = getPomoMins();
+      $('pomoMins').value = m;
+      if (!pomo.run && pomo.phase === 'focus') pomo.rem = m * 60;
+      syncTimers();
+    });
+    $('pomoBrkBtn').addEventListener('click', (e) => {
+      pomo.brk = pomo.brk === 5 ? 10 : 5;
+      e.target.textContent = `${pomo.brk}m Brk`;
+      if (!pomo.run && pomo.phase === 'break') pomo.rem = pomo.brk * 60;
+      syncTimers();
+    });
+    $('pomoUse').addEventListener('click', () => {
+      if (!pomo.focused) return showToast('Start the Pomodoro first.');
+      $('minsIn').value = Math.max(1, Math.round(pomo.focused / 60));
+      pomo.used = true;
+    });
+    $('pomoReset').addEventListener('click', () => { pomo.run = false; pomo.phase = 'focus'; pomo.focused = 0; pomo.rem = getPomoMins() * 60; syncTimers(); ensureTick(); });
+    $('bothStartBtn').addEventListener('click', () => { sw.run = pomo.run = true; syncTimers(); ensureTick(); });
+    $('bothResetBtn').addEventListener('click', () => {
+      sw.run = pomo.run = false; sw.secs = pomo.focused = 0;
+      pomo.phase = 'focus'; pomo.rem = getPomoMins() * 60;
+      syncTimers(); ensureTick();
+    });
+
+    // Init
+    $('dateIn').value = $('dateIn').max = todayStr();
+    setConfidenceUI(3);
+    applyAppearance(false);
+    renderPresets();
+    syncTimers();
+    renderAll();
+  </script>
+</body>
+</html>
