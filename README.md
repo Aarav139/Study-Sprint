@@ -27,4 +27,4 @@ Open `index.html` in a browser. An internet connection is needed to load the two
 - Tailwind CSS (CDN)
 - Chart.js (CDN)
 - Claude (code review, bug fixes, testing, README draft)
-- TODO: add every other AI tool or app builder you used
+- Gemini (code review, bug fixes, testing, README draft)
