@@ -1073,27 +1073,34 @@
       }
     }
 
+    function catchUpTimers() {
+      if (!tickId || (!sw.run && !pomo.run)) return;
+      const now = Date.now();
+      const delta = Math.floor((now - lastTick) / 1000);
+      if (delta > 0) {
+        lastTick += delta * 1000;
+        advanceTimers(delta);
+        syncTimers();
+      }
+    }
+
+    document.addEventListener('visibilitychange', catchUpTimers);
+
     function ensureTick() {
       if ((sw.run || pomo.run) && !tickId) {
         lastTick = Date.now();
-        tickId = setInterval(() => {
-          const delta = Math.floor((Date.now() - lastTick) / 1000);
-          if (delta < 1) return;
-          lastTick += delta * 1000;
-          advanceTimers(delta);
-          syncTimers();
-        }, 500);
+        tickId = setInterval(catchUpTimers, 500);
       } else if (!sw.run && !pomo.run && tickId) {
         clearInterval(tickId);
         tickId = null;
       }
     }
 
-    $('swToggle').addEventListener('click', () => { sw.run = !sw.run; syncTimers(); ensureTick(); });
+    $('swToggle').addEventListener('click', () => { catchUpTimers(); sw.run = !sw.run; syncTimers(); ensureTick(); });
     $('swUse').addEventListener('click', () => { $('minsIn').value = Math.max(1, Math.round(sw.secs / 60)); });
     $('swReset').addEventListener('click', () => { sw.run = false; sw.secs = 0; syncTimers(); ensureTick(); });
 
-    $('pomoToggle').addEventListener('click', () => { pomo.run = !pomo.run; syncTimers(); ensureTick(); });
+    $('pomoToggle').addEventListener('click', () => { catchUpTimers(); pomo.run = !pomo.run; syncTimers(); ensureTick(); });
     $('pomoMins').addEventListener('change', () => {
       const m = getPomoMins();
       $('pomoMins').value = m;
@@ -1112,7 +1119,7 @@
       pomo.used = true;
     });
     $('pomoReset').addEventListener('click', () => { pomo.run = false; pomo.phase = 'focus'; pomo.focused = 0; pomo.rem = getPomoMins() * 60; syncTimers(); ensureTick(); });
-    $('bothStartBtn').addEventListener('click', () => { sw.run = pomo.run = true; syncTimers(); ensureTick(); });
+    $('bothStartBtn').addEventListener('click', () => { catchUpTimers(); sw.run = pomo.run = true; syncTimers(); ensureTick(); });
     $('bothResetBtn').addEventListener('click', () => {
       sw.run = pomo.run = false; sw.secs = pomo.focused = 0;
       pomo.phase = 'focus'; pomo.rem = getPomoMins() * 60;
