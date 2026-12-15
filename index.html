@@ -441,6 +441,7 @@
     const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
     const shiftDate = (s, delta) => { const d = parseDate(s); d.setDate(d.getDate() + delta); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const isValidDateString = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && shiftDate(s, 0) === s;
     const diffDays = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
     const normSubj = (s) => s.trim().replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
     const fmtHrs = (h) => { const r = Math.round(h * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
@@ -917,19 +918,26 @@
         try {
           const data = JSON.parse(String(reader.result));
           if (!data || !Array.isArray(data.sessions)) throw new Error('Invalid format');
-          const cleanSessions = data.sessions.filter((s) =>
-            s && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && shiftDate(s.date, 0) === s.date && s.date >= '2000-01-01' && s.date <= todayStr() &&
+          const validSessions = data.sessions.filter((s) =>
+            s && isValidDateString(s.date) && s.date >= '2000-01-01' && s.date <= todayStr() &&
             typeof s.subject === 'string' && s.subject.trim() &&
-            Number.isFinite(Number(s.minutes)) && Number(s.minutes) > 0 && Number(s.minutes) <= 1440 &&
+            Number.isInteger(Number(s.minutes)) && Number(s.minutes) >= 1 && Number(s.minutes) <= 1440 &&
             Number.isInteger(Number(s.confidence)) && Number(s.confidence) >= 1 && Number(s.confidence) <= 5
-          ).map((s, idx) => ({
-            id: typeof s.id === 'string' && s.id ? s.id : `imp-${Date.now()}-${idx}`,
-            date: s.date,
-            subject: normSubj(s.subject),
-            minutes: Math.round(Number(s.minutes)),
-            confidence: Number(s.confidence),
-            note: typeof s.note === 'string' ? s.note.trim() : ''
-          }));
+          );
+          const usedIds = new Set();
+          const cleanSessions = validSessions.map((s, idx) => {
+            const candidate = typeof s.id === 'string' && s.id.trim() ? s.id.trim() : '';
+            const id = candidate && !usedIds.has(candidate) ? candidate : `imp-${Date.now()}-${idx}`;
+            usedIds.add(id);
+            return {
+              id,
+              date: s.date,
+              subject: normSubj(s.subject),
+              minutes: Number(s.minutes),
+              confidence: Number(s.confidence),
+              note: typeof s.note === 'string' ? s.note.trim().slice(0, 500) : ''
+            };
+          });
           if (state.sessions.length && !confirm(`Replace your ${state.sessions.length} sessions with ${cleanSessions.length} imported ones?`)) return;
           state.sessions = cleanSessions;
           if (Array.isArray(data.presets) && data.presets.length) {
@@ -937,12 +945,17 @@
           }
           if (Number(data.goal) > 0 && Number(data.goal) <= 168) state.goal = Number(data.goal);
           if (data.exam && typeof data.exam === 'object') {
-            state.exam = { title: String(data.exam.title || ''), date: String(data.exam.date || '') };
+            const examTitle = typeof data.exam.title === 'string' ? data.exam.title.trim().slice(0, 80) : '';
+            const examDate = typeof data.exam.date === 'string' ? data.exam.date : '';
+            if (!examDate || (isValidDateString(examDate) && examDate >= '2000-01-01')) {
+              state.exam = { title: examTitle, date: examDate };
+            }
           }
           saveState();
           renderPresets();
           renderAll({ animate: true, updateChart: true });
-          showToast(`Imported ${cleanSessions.length} sessions.`);
+          const skipped = data.sessions.length - cleanSessions.length;
+          showToast(`Imported ${cleanSessions.length} session${cleanSessions.length === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} invalid entr${skipped === 1 ? 'y' : 'ies'}` : ''}.`);
         } catch {
           showToast('Could not import file—make sure it is a valid StudySprint JSON backup.');
         }
@@ -980,9 +993,63 @@
     const pomo = { run: false, phase: 'focus', brk: 5, rem: 1500, focused: 0 };
     let tickId = null, lastTick = 0;
 
-    const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isFinite(v) && v >= 1 && v <= 180 ? Math.round(v) : 25; };
+    const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isInteger(v) && v >= 1 && v <= 180 ? v : 25; };
+
+    const TIMER_SESSION_KEY = 'studysprint_timer_v1';
+
+    function saveTimerSnapshot() {
+      try {
+        sessionStorage.setItem(TIMER_SESSION_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          sw: { run: sw.run, secs: sw.secs },
+          pomo: { run: pomo.run, phase: pomo.phase, brk: pomo.brk, focusMins: getPomoMins(), rem: pomo.rem, focused: pomo.focused }
+        }));
+      } catch { /* Timers continue to work if session storage is unavailable. */ }
+    }
+
+    function advanceTimers(delta) {
+      if (!Number.isFinite(delta) || delta <= 0) return;
+      if (sw.run) sw.secs += delta;
+      if (pomo.run) {
+        let remaining = delta;
+        while (remaining > 0) {
+          const step = Math.min(remaining, pomo.rem);
+          if (pomo.phase === 'focus') pomo.focused += step;
+          pomo.rem -= step;
+          remaining -= step;
+          if (pomo.rem <= 0) {
+            pomo.phase = pomo.phase === 'focus' ? 'break' : 'focus';
+            pomo.rem = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+          }
+        }
+      }
+    }
+
+    function restoreTimerSnapshot() {
+      try {
+        const raw = sessionStorage.getItem(TIMER_SESSION_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || !Number.isFinite(saved.savedAt) || !saved.sw || !saved.pomo) return;
+        sw.secs = Math.max(0, Math.floor(Number(saved.sw.secs) || 0));
+        sw.run = Boolean(saved.sw.run);
+        pomo.run = Boolean(saved.pomo.run);
+        pomo.phase = saved.pomo.phase === 'break' ? 'break' : 'focus';
+        pomo.brk = Number(saved.pomo.brk) === 10 ? 10 : 5;
+        const savedFocusMins = Number(saved.pomo.focusMins);
+        if (Number.isInteger(savedFocusMins) && savedFocusMins >= 1 && savedFocusMins <= 180) $('pomoMins').value = String(savedFocusMins);
+        pomo.focused = Math.max(0, Math.floor(Number(saved.pomo.focused) || 0));
+        const phaseLimit = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+        pomo.rem = Math.min(phaseLimit, Math.max(1, Math.floor(Number(saved.pomo.rem) || phaseLimit)));
+        const elapsed = Math.min(7 * 24 * 60 * 60, Math.max(0, Math.floor((Date.now() - saved.savedAt) / 1000)));
+        advanceTimers(elapsed);
+      } catch {
+        try { sessionStorage.removeItem(TIMER_SESSION_KEY); } catch { /* Ignore unavailable storage. */ }
+      }
+    }
 
     function syncTimers() {
+      saveTimerSnapshot();
       $('swDisp').textContent = fmtTime(sw.secs);
       $('swToggle').textContent = sw.run ? 'Pause' : 'Start';
       $('pomoDisp').textContent = fmtTime(pomo.rem);
@@ -1006,42 +1073,34 @@
       }
     }
 
+    function catchUpTimers() {
+      if (!tickId || (!sw.run && !pomo.run)) return;
+      const now = Date.now();
+      const delta = Math.floor((now - lastTick) / 1000);
+      if (delta > 0) {
+        lastTick += delta * 1000;
+        advanceTimers(delta);
+        syncTimers();
+      }
+    }
+
+    document.addEventListener('visibilitychange', catchUpTimers);
+
     function ensureTick() {
       if ((sw.run || pomo.run) && !tickId) {
         lastTick = Date.now();
-        tickId = setInterval(() => {
-          const delta = Math.floor((Date.now() - lastTick) / 1000);
-          if (delta < 1) return;
-          lastTick += delta * 1000;
-          if (sw.run) sw.secs += delta;
-          if (pomo.run) {
-            let d = delta;
-            while (d > 0) {
-              if (d < pomo.rem) {
-                if (pomo.phase === 'focus') pomo.focused += d;
-                pomo.rem -= d;
-                d = 0;
-              } else {
-                if (pomo.phase === 'focus') pomo.focused += pomo.rem;
-                d -= pomo.rem;
-                pomo.phase = pomo.phase === 'focus' ? 'break' : 'focus';
-                pomo.rem = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
-              }
-            }
-          }
-          syncTimers();
-        }, 500);
+        tickId = setInterval(catchUpTimers, 500);
       } else if (!sw.run && !pomo.run && tickId) {
         clearInterval(tickId);
         tickId = null;
       }
     }
 
-    $('swToggle').addEventListener('click', () => { sw.run = !sw.run; syncTimers(); ensureTick(); });
+    $('swToggle').addEventListener('click', () => { catchUpTimers(); sw.run = !sw.run; syncTimers(); ensureTick(); });
     $('swUse').addEventListener('click', () => { $('minsIn').value = Math.max(1, Math.round(sw.secs / 60)); });
     $('swReset').addEventListener('click', () => { sw.run = false; sw.secs = 0; syncTimers(); ensureTick(); });
 
-    $('pomoToggle').addEventListener('click', () => { pomo.run = !pomo.run; syncTimers(); ensureTick(); });
+    $('pomoToggle').addEventListener('click', () => { catchUpTimers(); pomo.run = !pomo.run; syncTimers(); ensureTick(); });
     $('pomoMins').addEventListener('change', () => {
       const m = getPomoMins();
       $('pomoMins').value = m;
@@ -1060,7 +1119,7 @@
       pomo.used = true;
     });
     $('pomoReset').addEventListener('click', () => { pomo.run = false; pomo.phase = 'focus'; pomo.focused = 0; pomo.rem = getPomoMins() * 60; syncTimers(); ensureTick(); });
-    $('bothStartBtn').addEventListener('click', () => { sw.run = pomo.run = true; syncTimers(); ensureTick(); });
+    $('bothStartBtn').addEventListener('click', () => { catchUpTimers(); sw.run = pomo.run = true; syncTimers(); ensureTick(); });
     $('bothResetBtn').addEventListener('click', () => {
       sw.run = pomo.run = false; sw.secs = pomo.focused = 0;
       pomo.phase = 'focus'; pomo.rem = getPomoMins() * 60;
@@ -1068,6 +1127,7 @@
     });
 
     // Init
+    restoreTimerSnapshot();
     $('dateIn').value = $('dateIn').max = todayStr();
     setConfidenceUI(3);
     applyAppearance(false);

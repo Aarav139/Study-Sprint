@@ -27,5 +27,5 @@ or click this link https://aarav139.github.io/Study-Sprint/
 - HTML, CSS, JavaScript, browser localStorage
 - Tailwind CSS v3 (compiled to `style.css`)
 - Chart.js v4 (`chart.min.js`, MIT licence)
-- Claude (code review, bug fixes, testing, README draft)
+- Claude and ChatGPT (AI-assisted code review, debugging, implementation support, and documentation). The student developer remains responsible for project direction, reviewing changes, and final submission.
 
