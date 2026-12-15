@@ -33,18 +33,18 @@ test('edits and deletes a saved study session', async ({ page }) => {
   await page.locator('#sessionForm button[type="submit"]').click();
   await expect(page.locator('#histList')).toContainText('Chemistry');
 
-  page.once('dialog', dialog => dialog.accept());
   await page.locator('#histList').locator('[data-act="del"]').click();
   await expect(page.locator('#histCount')).toHaveText('0 of 0 entries');
 });
 
 test('Pomodoro accepts a one-minute focus period and transitions to break', async ({ page }) => {
+  await page.clock.install();
   await page.locator('#pomoMins').fill('1');
   await page.locator('#pomoMins').dispatchEvent('change');
   await expect(page.locator('#pomoDisp')).toHaveText('01:00');
   await page.locator('#pomoToggle').click();
   await expect(page.locator('#pomoToggle')).toHaveText('Pause');
   await expect(page.locator('#pomoBadge')).toHaveText('Focus 1m');
-  await page.waitForTimeout(62_000);
+  await page.clock.fastForward(61_000);
   await expect(page.locator('#pomoBadge')).toHaveText('Break 5m');
 });
