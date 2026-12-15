@@ -995,7 +995,59 @@
 
     const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isFinite(v) && v >= 1 && v <= 180 ? Math.round(v) : 25; };
 
+    const TIMER_SESSION_KEY = 'studysprint_timer_v1';
+
+    function saveTimerSnapshot() {
+      try {
+        sessionStorage.setItem(TIMER_SESSION_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          sw: { run: sw.run, secs: sw.secs },
+          pomo: { run: pomo.run, phase: pomo.phase, brk: pomo.brk, rem: pomo.rem, focused: pomo.focused }
+        }));
+      } catch { /* Timers continue to work if session storage is unavailable. */ }
+    }
+
+    function advanceTimers(delta) {
+      if (!Number.isFinite(delta) || delta <= 0) return;
+      if (sw.run) sw.secs += delta;
+      if (pomo.run) {
+        let remaining = delta;
+        while (remaining > 0) {
+          const step = Math.min(remaining, pomo.rem);
+          if (pomo.phase === 'focus') pomo.focused += step;
+          pomo.rem -= step;
+          remaining -= step;
+          if (pomo.rem <= 0) {
+            pomo.phase = pomo.phase === 'focus' ? 'break' : 'focus';
+            pomo.rem = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+          }
+        }
+      }
+    }
+
+    function restoreTimerSnapshot() {
+      try {
+        const raw = sessionStorage.getItem(TIMER_SESSION_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || !Number.isFinite(saved.savedAt) || !saved.sw || !saved.pomo) return;
+        sw.secs = Math.max(0, Math.floor(Number(saved.sw.secs) || 0));
+        sw.run = Boolean(saved.sw.run);
+        pomo.run = Boolean(saved.pomo.run);
+        pomo.phase = saved.pomo.phase === 'break' ? 'break' : 'focus';
+        pomo.brk = Number(saved.pomo.brk) === 10 ? 10 : 5;
+        pomo.focused = Math.max(0, Math.floor(Number(saved.pomo.focused) || 0));
+        const phaseLimit = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
+        pomo.rem = Math.min(phaseLimit, Math.max(1, Math.floor(Number(saved.pomo.rem) || phaseLimit)));
+        const elapsed = Math.min(7 * 24 * 60 * 60, Math.max(0, Math.floor((Date.now() - saved.savedAt) / 1000)));
+        advanceTimers(elapsed);
+      } catch {
+        try { sessionStorage.removeItem(TIMER_SESSION_KEY); } catch { /* Ignore unavailable storage. */ }
+      }
+    }
+
     function syncTimers() {
+      saveTimerSnapshot();
       $('swDisp').textContent = fmtTime(sw.secs);
       $('swToggle').textContent = sw.run ? 'Pause' : 'Start';
       $('pomoDisp').textContent = fmtTime(pomo.rem);
@@ -1026,22 +1078,7 @@
           const delta = Math.floor((Date.now() - lastTick) / 1000);
           if (delta < 1) return;
           lastTick += delta * 1000;
-          if (sw.run) sw.secs += delta;
-          if (pomo.run) {
-            let d = delta;
-            while (d > 0) {
-              if (d < pomo.rem) {
-                if (pomo.phase === 'focus') pomo.focused += d;
-                pomo.rem -= d;
-                d = 0;
-              } else {
-                if (pomo.phase === 'focus') pomo.focused += pomo.rem;
-                d -= pomo.rem;
-                pomo.phase = pomo.phase === 'focus' ? 'break' : 'focus';
-                pomo.rem = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
-              }
-            }
-          }
+          advanceTimers(delta);
           syncTimers();
         }, 500);
       } else if (!sw.run && !pomo.run && tickId) {
@@ -1081,6 +1118,7 @@
     });
 
     // Init
+    restoreTimerSnapshot();
     $('dateIn').value = $('dateIn').max = todayStr();
     setConfidenceUI(3);
     applyAppearance(false);
