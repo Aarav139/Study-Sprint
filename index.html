@@ -993,7 +993,7 @@
     const pomo = { run: false, phase: 'focus', brk: 5, rem: 1500, focused: 0 };
     let tickId = null, lastTick = 0;
 
-    const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isFinite(v) && v >= 1 && v <= 180 ? Math.round(v) : 25; };
+    const getPomoMins = () => { const v = Number($('pomoMins').value); return Number.isInteger(v) && v >= 1 && v <= 180 ? v : 25; };
 
     const TIMER_SESSION_KEY = 'studysprint_timer_v1';
 
@@ -1002,7 +1002,7 @@
         sessionStorage.setItem(TIMER_SESSION_KEY, JSON.stringify({
           savedAt: Date.now(),
           sw: { run: sw.run, secs: sw.secs },
-          pomo: { run: pomo.run, phase: pomo.phase, brk: pomo.brk, rem: pomo.rem, focused: pomo.focused }
+          pomo: { run: pomo.run, phase: pomo.phase, brk: pomo.brk, focusMins: getPomoMins(), rem: pomo.rem, focused: pomo.focused }
         }));
       } catch { /* Timers continue to work if session storage is unavailable. */ }
     }
@@ -1036,6 +1036,8 @@
         pomo.run = Boolean(saved.pomo.run);
         pomo.phase = saved.pomo.phase === 'break' ? 'break' : 'focus';
         pomo.brk = Number(saved.pomo.brk) === 10 ? 10 : 5;
+        const savedFocusMins = Number(saved.pomo.focusMins);
+        if (Number.isInteger(savedFocusMins) && savedFocusMins >= 1 && savedFocusMins <= 180) $('pomoMins').value = String(savedFocusMins);
         pomo.focused = Math.max(0, Math.floor(Number(saved.pomo.focused) || 0));
         const phaseLimit = (pomo.phase === 'focus' ? getPomoMins() : pomo.brk) * 60;
         pomo.rem = Math.min(phaseLimit, Math.max(1, Math.floor(Number(saved.pomo.rem) || phaseLimit)));
