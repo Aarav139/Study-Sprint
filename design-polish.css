@@ -1,0 +1,219 @@
+/*
+ * StudySprint — conservative visual polish
+ * CSS only: no new features or app logic changes.
+ */
+:root {
+  --polish-border: rgba(148, 163, 184, 0.22);
+  --polish-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 7px 20px -15px rgba(15, 23, 42, 0.22);
+  --polish-focus: rgba(99, 102, 241, 0.48);
+}
+
+html {
+  scroll-padding-top: 1rem;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  line-height: 1.5;
+}
+
+/* Softer cards: preserve the existing glass look without heavy blur or glare. */
+.card,
+.alert-card {
+  border-radius: 1rem;
+  border-color: var(--polish-border);
+  box-shadow: var(--polish-shadow);
+  backdrop-filter: blur(8px) saturate(115%);
+  -webkit-backdrop-filter: blur(8px) saturate(115%);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+html .card,
+html .alert-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(203, 213, 225, 0.68);
+  box-shadow: var(--polish-shadow);
+}
+
+html.dark .card,
+html.dark .alert-card {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(100, 116, 139, 0.28);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16), 0 8px 22px -16px rgba(0, 0, 0, 0.72);
+}
+
+.subcard {
+  border-radius: 0.8rem;
+  border-color: var(--polish-border);
+  background: rgba(248, 250, 252, 0.78);
+}
+
+html.dark .subcard {
+  background: rgba(30, 41, 59, 0.66);
+  border-color: rgba(100, 116, 139, 0.24);
+}
+
+/* Give the four existing summary tiles a shared visual baseline. */
+#alertsBox + section > .card {
+  min-height: 7.1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+#alertsBox + section > .card p:first-child {
+  letter-spacing: 0.075em;
+}
+
+/* Align the goal and coach panels when there is room for a side-by-side layout. */
+#alertsBox + section + div[class~="lg:grid-cols-12"] > section.card {
+  min-height: 0;
+}
+
+@media (min-width: 1200px) {
+  #alertsBox + section + div[class~="lg:grid-cols-12"] > section.card {
+    min-height: 8.25rem;
+  }
+}
+
+/* Keep narrower laptop windows in the compact, stacked arrangement. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  #alertsBox + section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  div[class~="lg:grid-cols-12"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  *[class~="lg:col-span-5"],
+  *[class~="lg:col-span-6"],
+  *[class~="lg:col-span-7"] {
+    grid-column: auto;
+  }
+
+  #alertsBox + section + div[class~="lg:grid-cols-12"] > section.card {
+    min-height: 0;
+  }
+}
+
+/* Inputs and small controls use the same radius and clearer focus treatment. */
+.field {
+  border-radius: 0.7rem;
+  border-color: #cbd5e1;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+html.dark .field {
+  border-color: #475569;
+}
+
+.field:focus,
+.field:focus-visible,
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--polish-focus);
+}
+
+.btn,
+.chip {
+  border-radius: 0.7rem;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.chip:hover {
+  border-color: rgba(99, 102, 241, 0.52);
+}
+
+/* Keep the existing background accents, but make them less dominant. */
+.orb-1,
+.orb-2 {
+  opacity: 0.58;
+  filter: blur(82px);
+}
+
+/* Top bar actions stay aligned when they wrap on compact screens. */
+#sec-overview > div:last-child {
+  row-gap: 0.5rem;
+}
+
+#sec-overview > div:last-child > button {
+  min-height: 2.25rem;
+}
+
+/* Alert cards align consistently even when their text lengths differ. */
+#alertsBox > * {
+  min-width: 0;
+  border-radius: 0.85rem;
+}
+
+/* The floating mobile nav remains recognizable, but less visually heavy. */
+.mob-nav {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(203, 213, 225, 0.72);
+  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+html.dark .mob-nav {
+  background: rgba(15, 23, 42, 0.82);
+  border-color: rgba(100, 116, 139, 0.32);
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.72);
+}
+
+.pill-btn {
+  min-height: 2.55rem;
+}
+
+.pill-btn.active {
+  background: rgba(79, 70, 229, 0.12);
+}
+
+html.dark .pill-btn.active {
+  background: rgba(129, 140, 248, 0.2);
+}
+
+@media (max-width: 640px) {
+  .relative.z-10.max-w-6xl {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-top: 0.75rem;
+  }
+
+  #sec-overview {
+    gap: 0.85rem;
+    padding: 0.9rem;
+  }
+
+  #sec-overview > div:last-child {
+    justify-content: flex-start;
+  }
+
+  #alertsBox + section > .card {
+    min-height: 6.5rem;
+  }
+
+  .card,
+  .alert-card {
+    backdrop-filter: blur(6px) saturate(108%);
+    -webkit-backdrop-filter: blur(6px) saturate(108%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .alert-card,
+  .field,
+  .btn,
+  .chip {
+    transition: none !important;
+  }
+}
