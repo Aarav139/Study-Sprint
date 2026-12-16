@@ -217,3 +217,12 @@ html.dark .pill-btn.active {
     transition: none !important;
   }
 }
+
+/* The floating quick-nav is for phone-sized layouts only.
+   Keep this explicit because the inline .mob-nav styling can otherwise
+   make the utility breakpoint unreliable in some viewport/zoom setups. */
+@media (min-width: 768px) {
+  nav.mob-nav {
+    display: none !important;
+  }
+}
